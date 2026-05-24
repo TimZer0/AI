@@ -1,0 +1,428 @@
+% Лабораторная работа 3: Библиотека института (Вариант 2)
+% Отношение "многие-ко-многим": читатель <-> книга через выдачу
+
+:- dynamic книга/17.
+:- dynamic читатель/9.
+:- dynamic выдача/3.
+
+% clear - очистка экрана
+clear :- write('\n\e[H\e[2J\n').
+
+% Чтение целого числа с проверкой
+read_int(X) :- 
+    read_line_to_string(user_input, S),
+    string_to_atom(S, A),
+    atom_number(A, X), !.
+read_int(X) :- 
+    write('Ошибка ввода! Введите целое число: '), 
+    read_int(X).
+
+% Чтение строки
+read_string(S) :- 
+    read_line_to_string(user_input, S).
+
+% Чтение дробного числа
+read_float(F) :- 
+    read_line_to_string(user_input, S),
+    string_to_atom(S, A),
+    atom_number(A, F), !.
+read_float(F) :- 
+    write('Ошибка ввода! Введите число: '), 
+    read_float(F).
+
+% ДОБАВЛЕНИЕ ЗАПИСЕЙ
+
+% Добавление новой книги
+add_book :- 
+    write('=== Добавление новой книги ==='), nl,
+    write('Введите инвентарный номер (Enter, если нет): '), read_string(Inv),
+    write('Автор(ы): '), read_string(Authors),
+    write('Название: '), read_string(Title),
+    write('Раздел УДК: '), read_string(UDK),
+    write('Раздел (техническая, общественно-политическая и т.п.): '), read_string(Section),
+    write('Место издания: '), read_string(Place),
+    write('Год издания: '), read_int(Year),
+    write('Издательство: '), read_string(Publisher),
+    write('Количество страниц: '), read_int(Pages),
+    write('Иллюстрированность (да/нет): '), read_string(Illustrated),
+    write('Цена: '), read_float(Price),
+    write('Дата покупки (ГГГГ-ММ-ДД): '), read_string(PurchDate),
+    write('Номер сопроводительного документа: '), read_string(DocNum),
+    write('Вид издания (книга, учебник, брошюра, периодика): '), read_string(EditionType),
+    write('Длительность использования (год, 2 недели, день): '), read_string(UseDuration),
+    write('Электронная версия (да/нет/реферат): '), read_string(Electronic),
+    % Генерация уникального ID книги
+    ( findall(Id, книга(Id, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _), Ids),
+      max_list(Ids, MaxId) -> NewId is MaxId + 1 ; NewId = 1 ),
+    assertz(книга(NewId, Authors, Title, UDK, Section, Place, Year, Publisher, Pages, 
+                  Illustrated, Price, PurchDate, DocNum, EditionType, Inv, UseDuration, Electronic)),
+    write('Книга успешно добавлена! ID: '), write(NewId), nl.
+
+max_list([H|T], Max) :- max_list(T, H, Max).
+max_list([], Max, Max).
+max_list([H|T], Acc, Max) :- H > Acc, !, max_list(T, H, Max); max_list(T, Acc, Max).
+
+% Добавление нового читателя
+add_reader :- 
+    write('=== Добавление нового читателя ==='), nl,
+    write('Номер читательского билета: '), read_string(CardNum),
+    write('ФИО: '), read_string(Name),
+    write('Год рождения: '), read_int(BirthYear),
+    write('Адрес: '), read_string(Address),
+    write('Дата записи (ГГГГ-ММ-ДД): '), read_string(RegDate),
+    write('Вид (студент, аспирант, преподаватель, сотрудник): '), read_string(Type),
+    write('Курс (если есть, иначе Enter): '), read_string(Course),
+    write('Номер группы (если есть, иначе Enter): '), read_string(Group),
+    % Генерация уникального ID читателя
+    ( findall(RId, читатель(RId, _, _, _, _, _, _, _, _), RIds),
+      max_list(RIds, MaxRId) -> NewRId is MaxRId + 1 ; NewRId = 1 ),
+    assertz(читатель(NewRId, CardNum, Name, BirthYear, Address, RegDate, Type, Course, Group)),
+    write('Читатель успешно добавлен! ID: '), write(NewRId), nl.
+
+% Выдача книги читателю
+issue_book :- 
+    write('=== Выдача книги читателю ==='), nl,
+    write('Введите ID читателя: '), read_int(RId),
+    (читатель(RId, _, _, _, _, _, _, _, _) ->
+        write('Введите ID книги: '), read_int(BId),
+        (книга(BId, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _) ->
+            write('Дата выдачи (ГГГГ-ММ-ДД): '), read_string(IssueDate),
+            assertz(выдача(RId, BId, IssueDate)),
+            write('Выдача зафиксирована!'), nl
+        ;
+            write('Книга с ID '), write(BId), write(' не найдена!'), nl
+        )
+    ;
+        write('Читатель с ID '), write(RId), write(' не найден!'), nl
+    ).
+
+% ПРОСМОТР
+
+% Просмотр всех книг
+view_books :- 
+    write('=== Список всех книг ==='), nl,
+    (книга(Id, Authors, Title, UDK, Section, Place, Year, Publisher, Pages, Illustrated, 
+           Price, PurchDate, DocNum, EditionType, Inv, UseDuration, Electronic),
+        write('ID: '), write(Id), nl,
+        write('  Автор(ы): '), write(Authors), nl,
+        write('  Название: '), write(Title), nl,
+        write('  УДК: '), write(UDK), nl,
+        write('  Раздел: '), write(Section), nl,
+        write('  Место, год: '), write(Place), write(', '), write(Year), nl,
+        write('  Издательство: '), write(Publisher), nl,
+        write('  Страниц: '), write(Pages), nl,
+        write('  Иллюстрации: '), write(Illustrated), nl,
+        write('  Цена: '), write(Price), nl,
+        write('  Дата покупки: '), write(PurchDate), nl,
+        write('  Документ: '), write(DocNum), nl,
+        write('  Вид издания: '), write(EditionType), nl,
+        write('  Инв. номер: '), write(Inv), nl,
+        write('  Длительность использования: '), write(UseDuration), nl,
+        write('  Электронная версия: '), write(Electronic), nl,
+        write('------------------------'), nl,
+        fail
+    ;
+        true
+    ),
+    (\+ книга(_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _) ->
+        write('Список книг пуст.'), nl
+    ;
+        true
+    ).
+
+% Просмотр всех читателей
+view_readers :- 
+    write('=== Список всех читателей ==='), nl,
+    (читатель(Id, CardNum, Name, BirthYear, Address, RegDate, Type, Course, Group),
+        write('ID: '), write(Id), nl,
+        write('  Билет №: '), write(CardNum), nl,
+        write('  ФИО: '), write(Name), nl,
+        write('  Год рождения: '), write(BirthYear), nl,
+        write('  Адрес: '), write(Address), nl,
+        write('  Дата записи: '), write(RegDate), nl,
+        write('  Вид: '), write(Type), nl,
+        write('  Курс: '), write(Course), nl,
+        write('  Группа: '), write(Group), nl,
+        write('------------------------'), nl,
+        fail
+    ;
+        true
+    ),
+    (\+ читатель(_, _, _, _, _, _, _, _, _) ->
+        write('Список читателей пуст.'), nl
+    ;
+        true
+    ).
+
+% Просмотр всех выдач с информацией о читателе и книге
+view_issues :- 
+    write('=== Текущие выдачи книг ==='), nl,
+    (выдача(RId, BId, Date),
+        читатель(RId, _, Name, _, _, _, _, _, _),
+        книга(BId, _, Title, _, _, _, _, _, _, _, _, _, _, _, _, _, _),
+        write('Читатель: '), write(Name), write(' (ID '), write(RId), write(')'), nl,
+        write('  Книга: "'), write(Title), write('" (ID '), write(BId), write(')'), nl,
+        write('  Дата выдачи: '), write(Date), nl,
+        write('------------------------'), nl,
+        fail
+    ;
+        true
+    ),
+    (\+ выдача(_, _, _) ->
+        write('Нет текущих выдач.'), nl
+    ;
+        true
+    ).
+
+% Показать связь "читатель — взятые книги"
+show_reader_books :- 
+    write('=== Читатели и взятые ими книги ==='), nl,
+    (читатель(Id, _, Name, _, _, _, _, _, _),
+        write('Читатель: '), write(Name), write(' (ID '), write(Id), write(')'), nl,
+        (выдача(Id, BId, Date),
+            книга(BId, _, Title, _, _, _, _, _, _, _, _, _, _, _, _, _, _),
+            write('  - "'), write(Title), write('" от '), write(Date), nl,
+            fail
+        ;
+            true
+        ),
+        (\+ выдача(Id, _, _) ->
+            write('  (нет взятых книг)'), nl
+        ;
+            true
+        ),
+        write('------------------------'), nl,
+        fail
+    ;
+        true
+    ).
+
+% Поиск книг у конкретного читателя по ID
+search_reader_books :- 
+    write('=== Книги у читателя ==='), nl,
+    write('Введите ID читателя: '), read_int(RId),
+    (читатель(RId, _, Name, _, _, _, _, _, _) ->
+        write('Читатель: '), write(Name), nl,
+        (выдача(RId, BId, Date),
+            книга(BId, _, Title, _, _, _, _, _, _, _, _, _, _, _, _, _, _),
+            write('  - "'), write(Title), write('" (ID '), write(BId), write('), выдана '), write(Date), nl,
+            fail
+        ;
+            true
+        ),
+        (\+ выдача(RId, _, _) ->
+            write('  (нет книг на руках)'), nl
+        ;
+            true
+        )
+    ;
+        write('Читатель с ID '), write(RId), write(' не найден.'), nl
+    ).
+
+% ============ УДАЛЕНИЕ ============
+
+% Удаление книги с каскадным удалением выдач
+delete_book :- 
+    write('=== Удаление книги ==='), nl,
+    write('Введите ID книги: '), read_int(BId),
+    (книга(BId, _, Title, _, _, _, _, _, _, _, _, _, _, _, _, _, _) ->
+        retractall(выдача(_, BId, _)),
+        retract(книга(BId, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _)),
+        write('Книга "'), write(Title), write('" и все её выдачи удалены!'), nl
+    ;
+        write('Книга с ID '), write(BId), write(' не найдена.'), nl
+    ).
+
+% Удаление читателя с каскадным удалением его выдач
+delete_reader :- 
+    write('=== Удаление читателя ==='), nl,
+    write('Введите ID читателя: '), read_int(RId),
+    (читатель(RId, _, Name, _, _, _, _, _, _) ->
+        retractall(выдача(RId, _, _)),
+        retract(читатель(RId, _, _, _, _, _, _, _, _)),
+        write('Читатель "'), write(Name), write('" и его выдачи удалены!'), nl
+    ;
+        write('Читатель с ID '), write(RId), write(' не найден.'), nl
+    ).
+
+% Возврат книги (удаление одной выдачи)
+return_book :- 
+    write('=== Возврат книги ==='), nl,
+    write('Введите ID читателя: '), read_int(RId),
+    write('Введите ID книги: '), read_int(BId),
+    (выдача(RId, BId, Date) ->
+        retract(выдача(RId, BId, Date)),
+        write('Возврат книги зафиксирован (выдача от '), write(Date), write(').'), nl
+    ;
+        write('Такая выдача не найдена.'), nl
+    ).
+
+% ============ РЕДАКТИРОВАНИЕ ============
+
+edit_book :- 
+    write('=== Редактирование книги ==='), nl,
+    write('Введите ID книги: '), read_int(BId),
+    (книга(BId, Authors, Title, UDK, Section, Place, Year, Publisher, Pages, Illustrated,
+           Price, PurchDate, DocNum, EditionType, Inv, UseDuration, Electronic) ->
+        retract(книга(BId, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _)),
+        write('Новый автор (Enter - оставить): '), read_string(N), (N="" -> NA=Authors ; NA=N),
+        write('Новое название: '), read_string(NT), (NT="" -> NT2=Title ; NT2=NT),
+        write('Новый УДК: '), read_string(NU), (NU="" -> NU2=UDK ; NU2=NU),
+        write('Новый раздел: '), read_string(NS), (NS="" -> NS2=Section ; NS2=NS),
+        write('Новое место издания: '), read_string(NP), (NP="" -> NP2=Place ; NP2=NP),
+        write('Новый год издания (число, Enter - оставить): '), 
+            read_string(SY), (SY="" -> NY=Year ; atom_number(SY, NY)),
+        write('Новое издательство: '), read_string(NPub), (NPub="" -> NPub2=Publisher ; NPub2=NPub),
+        write('Новое число страниц (число, Enter - оставить): '), 
+            read_string(SP), (SP="" -> NPa=Pages ; atom_number(SP, NPa)),
+        write('Иллюстрированность (да/нет, Enter - оставить): '), read_string(NI), (NI="" -> NI2=Illustrated ; NI2=NI),
+        write('Новая цена (число, Enter - оставить): '), 
+            read_string(SPr), (SPr="" -> NPr=Price ; atom_number(SPr, NPr)),
+        write('Новая дата покупки: '), read_string(NDP), (NDP="" -> NDP2=PurchDate ; NDP2=NDP),
+        write('Новый номер документа: '), read_string(NDoc), (NDoc="" -> NDoc2=DocNum ; NDoc2=NDoc),
+        write('Новый вид издания: '), read_string(NET), (NET="" -> NET2=EditionType ; NET2=NET),
+        write('Новый инв. номер: '), read_string(NInv), (NInv="" -> NInv2=Inv ; NInv2=NInv),
+        write('Новая длительность: '), read_string(NDur), (NDur="" -> NDur2=UseDuration ; NDur2=NDur),
+        write('Электронная версия: '), read_string(NEl), (NEl="" -> NEl2=Electronic ; NEl2=NEl),
+        assertz(книга(BId, NA, NT2, NU2, NS2, NP2, NY, NPub2, NPa, NI2, NPr, NDP2, NDoc2, NET2, NInv2, NDur2, NEl2)),
+        write('Книга обновлена!'), nl
+    ;
+        write('Книга не найдена.'), nl
+    ).
+
+edit_reader :- 
+    write('=== Редактирование читателя ==='), nl,
+    write('Введите ID читателя: '), read_int(RId),
+    (читатель(RId, CardNum, Name, BirthYear, Address, RegDate, Type, Course, Group) ->
+        retract(читатель(RId, _, _, _, _, _, _, _, _)),
+        write('Новый номер билета (Enter - оставить): '), read_string(NC), (NC="" -> NC2=CardNum ; NC2=NC),
+        write('Новое ФИО: '), read_string(NN), (NN="" -> NN2=Name ; NN2=NN),
+        write('Новый год рождения (число, Enter - оставить): '), 
+            read_string(SB), (SB="" -> NB=BirthYear ; atom_number(SB, NB)),
+        write('Новый адрес: '), read_string(NA), (NA="" -> NA2=Address ; NA2=NA),
+        write('Новая дата записи: '), read_string(NDR), (NDR="" -> NDR2=RegDate ; NDR2=NDR),
+        write('Новый вид: '), read_string(NT), (NT="" -> NT2=Type ; NT2=NT),
+        write('Новый курс: '), read_string(NCo), (NCo="" -> NCo2=Course ; NCo2=NCo),
+        write('Новая группа: '), read_string(NG), (NG="" -> NG2=Group ; NG2=NG),
+        assertz(читатель(RId, NC2, NN2, NB, NA2, NDR2, NT2, NCo2, NG2)),
+        write('Читатель обновлён!'), nl
+    ;
+        write('Читатель не найден.'), nl
+    ).
+
+% ============ СТАТИСТИКА ============
+
+show_statistics :- 
+    write('=== Статистика библиотеки ==='), nl,
+    findall(_, книга(_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _), Books), length(Books, BCount),
+    write('Всего книг: '), write(BCount), nl,
+    findall(_, читатель(_, _, _, _, _, _, _, _, _), Readers), length(Readers, RCount),
+    write('Всего читателей: '), write(RCount), nl,
+    findall(_, выдача(_, _, _), Issues), length(Issues, ICount),
+    write('Текущих выдач: '), write(ICount), nl,
+    findall(Price, книга(_, _, _, _, _, _, _, _, _, _, Price, _, _, _, _, _, _), Prices),
+    sum_list(Prices, TotalPrice),
+    write('Общая стоимость книг: '), write(TotalPrice), nl.
+
+sum_list([], 0).
+sum_list([H|T], Sum) :- sum_list(T, Rest), Sum is H + Rest.
+
+% ============ ТЕСТОВЫЕ ДАННЫЕ ============
+
+init_test_data :- 
+    write('=== Инициализация тестовых данных ==='), nl,
+    retractall(книга(_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _)),
+    retractall(читатель(_, _, _, _, _, _, _, _, _)),
+    retractall(выдача(_, _, _)),
+
+    % Книги
+    assertz(книга(1, 'Иванов И.И.', 'Теория алгоритмов', '519.6', 'техническая', 'Москва', 2020, 
+                  'Наука', 320, 'да', 850.50, '2020-02-15', 'Чек №1234', 'учебник', 'УДК-001', 'год', 'да')),
+    assertz(книга(2, 'Петров П.П., Сидоров С.С.', 'Базы данных', '004.65', 'техническая', 'СПб', 2021, 
+                  'БХВ-Петербург', 450, 'нет', 1200.00, '2021-05-20', 'Счет №567', 'книга', '', '2 недели', 'да')),
+    assertz(книга(3, 'Смирнова А.В.', 'История философии', '1(091)', 'общественно-политическая', 'Казань', 2019, 
+                  'КФУ', 280, 'да', 450.00, '2019-09-01', 'Накл. №89', 'брошюра', '', 'день', 'нет')),
+    assertz(книга(4, 'Козлов Д.Е.', 'Высшая математика. Том 1', '51', 'техническая', 'Новосибирск', 2022, 
+                  'СибАК', 600, 'нет', 950.00, '2022-01-10', 'Чек №4321', 'учебник', 'УДК-002', 'год', 'реферат')),
+
+    % Читатели (9 аргументов!)
+    assertz(читатель(1, 'Б-1001', 'Алексеев Алексей Алексеевич', 2001, 'ул. Ленина, д.5', '2022-09-01', 
+                     'студент', '2', 'Б-201')),
+    assertz(читатель(2, 'Б-2005', 'Борисова Мария Ивановна', 1998, 'ул. Мира, д.10', '2021-09-01', 
+                     'аспирант', '', '')),
+    assertz(читатель(3, 'Б-3012', 'Васильев Василий Васильевич', 1980, 'пр. Победы, д.3', '2020-01-15', 
+                     'преподаватель', '', '')),
+
+    % Выдачи
+    assertz(выдача(1, 1, '2023-03-10')),
+    assertz(выдача(1, 2, '2023-03-12')),
+    assertz(выдача(2, 3, '2023-04-05')),
+    assertz(выдача(3, 4, '2023-02-20')),
+
+    write('Тестовые данные загружены!'), nl,
+    write('Всего книг: 4, читателей: 3, выдач: 4'), nl.
+
+% ============ СЛУЖЕБНЫЕ ПРЕДИКАТЫ ============
+
+show_database :- 
+    write('=== ТЕКУЩЕЕ СОДЕРЖИМОЕ БАЗЫ ДАННЫХ ==='), nl,
+    listing(книга/17),
+    listing(читатель/9),
+    listing(выдача/3).
+
+% ============ МЕНЮ ============
+
+menu_do(1) :- add_book.
+menu_do(2) :- add_reader.
+menu_do(3) :- issue_book.
+menu_do(4) :- view_books.
+menu_do(5) :- view_readers.
+menu_do(6) :- view_issues.
+menu_do(7) :- show_reader_books.
+menu_do(8) :- search_reader_books.
+menu_do(9) :- delete_book.
+menu_do(10) :- delete_reader.
+menu_do(11) :- return_book.
+menu_do(12) :- edit_book.
+menu_do(13) :- edit_reader.
+menu_do(14) :- show_statistics.
+menu_do(15) :- init_test_data.
+menu_do(16) :- show_database.
+menu_do(0) :- write('Выход из программы. До свидания!'), nl.
+menu_do(_) :- write('Неверный пункт меню!'), nl.
+
+show_menu :- 
+    nl,
+    write('========== МЕНЮ БИБЛИОТЕКИ =========='), nl,
+    write('1.  Добавить книгу'), nl,
+    write('2.  Добавить читателя'), nl,
+    write('3.  Выдать книгу читателю'), nl,
+    write('4.  Показать все книги'), nl,
+    write('5.  Показать всех читателей'), nl,
+    write('6.  Показать все выдачи'), nl,
+    write('7.  Показать связь "читатель-книги"'), nl,
+    write('8.  Найти книги конкретного читателя'), nl,
+    write('9.  Удалить книгу (каскадное удаление выдач)'), nl,
+    write('10. Удалить читателя (каскадное удаление выдач)'), nl,
+    write('11. Вернуть книгу (удалить выдачу)'), nl,
+    write('12. Редактировать книгу'), nl,
+    write('13. Редактировать читателя'), nl,
+    write('14. Показать статистику'), nl,
+    write('15. Загрузить тестовые данные'), nl,
+    write('16. Показать содержимое БД'), nl,
+    write('0.  Выход'), nl,
+    write('===================================='), nl,
+    write('Выберите пункт меню: ').
+
+main :- 
+    write('========================================'), nl,
+    write('   БАЗА ДАННЫХ БИБЛИОТЕКИ ИНСТИТУТА'), nl,
+    write('   (онлайн-версия)'), nl,
+    write('========================================'), nl,
+    write('Рекомендуется сначала загрузить тестовые'), nl,
+    write('данные (пункт меню 15)'), nl,
+    repeat,
+    show_menu,
+    read_int(Choice),
+    menu_do(Choice),
+    Choice = 0, !.
